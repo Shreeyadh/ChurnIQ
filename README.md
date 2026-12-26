@@ -66,6 +66,35 @@
 - `reports/sql_analysis_report.md` — full analysis report (business question, SQL, explanation, interpretation)
 - `tests/test_database.py` — 17 database validation tests (all pass)
 
+## Customer Segmentation & Feature Engineering Progress ✓
+
+**Phase complete — Phase 6 Customer Segmentation and Feature Engineering.** Engineered 15 new candidate features and risk factors from `data/processed/telco_customer_churn_cleaned.csv` and performed rule-based segmentation. All features are rule-based and constructed from pre-churn customer attributes to prevent data leakage.
+
+**Key engineered features:**
+- **tenure_group**: Business-defined buckets (0-12, 13-24, 25-48, 49-72 months)
+- **monthly_charges_group**: Spend tiers (Low <$50, Medium $50-$90, High >$90)
+- **num_subscribed_services**: Count of active services (0-8)
+- **automatic_payment** & **long_term_contract**: Binary indicators
+- **customer_risk_score**: Rule-based score (0-6) from pre-churn attributes (Month-to-month, Fiber optic, No tech support, No online security, Electronic check, Short tenure)
+- **risk_segment**: Mapping of risk score into Low (0-1), Medium (2-3), and High (4-6) segments
+
+**Key segmentation findings:**
+- **Overall Churn Rate**: 26.54% | **Total Monthly Charges (Historical Churn)**: $139,130.85 (30.50%)
+- **High-Risk Segment**: 53.95% churn rate; 2,567 customers; $197,757.70 in monthly charges associated with this segment
+- **High-Value Retained Customers**: 948 customers (retained customers in top 20% of MonthlyCharges)
+- **Service Bundling**: Churn drops significantly as the number of subscribed services increases (e.g., 5.29% for 8 services vs 43.75% for 0 services)
+
+**Deliverables:**
+- `src/feature_engineering.py` — pipeline to create candidate features and risk scores
+- `src/customer_segmentation.py` — pipeline for segmentation and report generation
+- `notebooks/02_customer_segmentation.ipynb` — executed segmentation notebook
+- `data/processed/customer_segments.csv` — dataset with 36 attributes (21 original + 15 engineered)
+- `reports/feature_dictionary.md` — data dictionary for all engineered features
+- `reports/customer_segmentation_report.md` — full segmentation report with recommendations
+- `reports/figures/segmentation/` — 7 visualization charts
+- `tests/test_feature_engineering.py` — 11 validation tests (all pass)
+- `tests/test_segmentation.py` — 6 validation tests (all pass)
+
 Planned phases (modeling, model evaluation, Power BI, Streamlit) remain pending.
 
 ## Planned Methodology
