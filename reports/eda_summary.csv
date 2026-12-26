@@ -1,0 +1,19 @@
+Metric,Value,Category
+Total Customers,7043.0,Overview
+Retained Customers,5174.0,Overview
+Churned Customers,1869.0,Overview
+Churn Rate (%),26.54,Overview
+Retention Rate (%),73.46,Overview
+Monthly Revenue Exposure ($),139130.85,Revenue
+Total Cumulative Revenue Exposure ($),2862926.9,Revenue
+Percentage Monthly Revenue Exposure (%),30.5,Revenue
+Churn Rate - Contract: Month-to-month,42.71,Contract
+Churn Rate - Contract: One year,11.27,Contract
+Churn Rate - Contract: Two year,2.83,Contract
+Churn Rate - InternetService: DSL,18.96,InternetService
+Churn Rate - InternetService: Fiber optic,41.89,InternetService
+Churn Rate - InternetService: No,7.4,InternetService
+Churn Rate - PaymentMethod: Bank transfer (automatic),16.71,PaymentMethod
+Churn Rate - PaymentMethod: Credit card (automatic),15.24,PaymentMethod
+Churn Rate - PaymentMethod: Electronic check,45.29,PaymentMethod
+Churn Rate - PaymentMethod: Mailed check,19.11,PaymentMethod

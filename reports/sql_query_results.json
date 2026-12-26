@@ -1,0 +1,1878 @@
+[
+  {
+    "query_number": 1,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Total customers, churn rate and retention rate --------------------------------------------------------------------------- Business question: How many customers do we have, and what are the overall churn and retention rates? SQL: shown below. Explanation: Counts all customers in billing and splits them by Churn using CASE WHEN, then computes churn rate and retention rate as percentages of the total. Expected: 7,043 total; 1,869 churned (26.54%); 5,174 retained (73.46%). Interpretation: see reports/sql_analysis_report.md (actual results).",
+    "sql": "SELECT\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    SUM(CASE WHEN Churn = 'No' THEN 1 ELSE 0 END) AS retained_customers,\n    ROUND(100.0 * SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct,\n    ROUND(100.0 * SUM(CASE WHEN Churn = 'No' THEN 1 ELSE 0 END) / COUNT(*), 2) AS retention_rate_pct\nFROM billing;",
+    "columns": [
+      "total_customers",
+      "churned_customers",
+      "retained_customers",
+      "churn_rate_pct",
+      "retention_rate_pct"
+    ],
+    "row_count": 1,
+    "rows": [
+      {
+        "total_customers": 7043,
+        "churned_customers": 1869,
+        "retained_customers": 5174,
+        "churn_rate_pct": 26.54,
+        "retention_rate_pct": 73.46
+      }
+    ]
+  },
+  {
+    "query_number": 2,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by contract type --------------------------------------------------------------------------- Business question: How does churn vary across contract types (Month-to-month, One year, Two year)? SQL: JOIN subscriptions to billing on customerID, group by Contract. Explanation: Aggregates customers per contract and computes the share that churned. Tests the hypothesis that month-to-month contracts drive churn. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    s.Contract AS contract_type,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM subscriptions s\nJOIN billing b ON s.customerID = b.customerID\nGROUP BY s.Contract\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "contract_type",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 3,
+    "rows": [
+      {
+        "contract_type": "Month-to-month",
+        "total_customers": 3875,
+        "churned_customers": 1655,
+        "churn_rate_pct": 42.71
+      },
+      {
+        "contract_type": "One year",
+        "total_customers": 1473,
+        "churned_customers": 166,
+        "churn_rate_pct": 11.27
+      },
+      {
+        "contract_type": "Two year",
+        "total_customers": 1695,
+        "churned_customers": 48,
+        "churn_rate_pct": 2.83
+      }
+    ]
+  },
+  {
+    "query_number": 3,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by payment method --------------------------------------------------------------------------- Business question: Which payment method has the highest churn rate? SQL: group billing by PaymentMethod and compute churn share. Explanation: Tests whether manual payment (Electronic check) correlates with higher churn than automated methods. Expected: Electronic check highest. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    b.PaymentMethod AS payment_method,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM billing b\nGROUP BY b.PaymentMethod\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "payment_method",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 4,
+    "rows": [
+      {
+        "payment_method": "Electronic check",
+        "total_customers": 2365,
+        "churned_customers": 1071,
+        "churn_rate_pct": 45.29
+      },
+      {
+        "payment_method": "Mailed check",
+        "total_customers": 1612,
+        "churned_customers": 308,
+        "churn_rate_pct": 19.11
+      },
+      {
+        "payment_method": "Bank transfer (automatic)",
+        "total_customers": 1544,
+        "churned_customers": 258,
+        "churn_rate_pct": 16.71
+      },
+      {
+        "payment_method": "Credit card (automatic)",
+        "total_customers": 1522,
+        "churned_customers": 232,
+        "churn_rate_pct": 15.24
+      }
+    ]
+  },
+  {
+    "query_number": 4,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by tenure group (uses a CTE) --------------------------------------------------------------------------- Business question: How does churn vary by customer tenure (months with us)? SQL: CTE buckets tenure into 0-12, 13-24, 25-48, 49-72 months; outer query aggregates churn per bucket. Explanation: New customers (short tenure) are expected to churn more heavily (onboarding cliff). CASE WHEN defines the buckets. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "WITH tenure_grouped AS (\n    SELECT\n        b.customerID,\n        b.Churn,\n        CASE\n            WHEN c.tenure BETWEEN 0 AND 12 THEN '0-12 months'\n            WHEN c.tenure BETWEEN 13 AND 24 THEN '13-24 months'\n            WHEN c.tenure BETWEEN 25 AND 48 THEN '25-48 months'\n            ELSE '49-72 months'\n        END AS tenure_group\n    FROM customers c\n    JOIN billing b ON c.customerID = b.customerID\n)\nSELECT\n    tenure_group,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM tenure_grouped\nGROUP BY tenure_group\nORDER BY\n    CASE tenure_group\n        WHEN '0-12 months' THEN 1\n        WHEN '13-24 months' THEN 2\n        WHEN '25-48 months' THEN 3\n        ELSE 4\n    END;",
+    "columns": [
+      "tenure_group",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 4,
+    "rows": [
+      {
+        "tenure_group": "0-12 months",
+        "total_customers": 2186,
+        "churned_customers": 1037,
+        "churn_rate_pct": 47.44
+      },
+      {
+        "tenure_group": "13-24 months",
+        "total_customers": 1024,
+        "churned_customers": 294,
+        "churn_rate_pct": 28.71
+      },
+      {
+        "tenure_group": "25-48 months",
+        "total_customers": 1594,
+        "churned_customers": 325,
+        "churn_rate_pct": 20.39
+      },
+      {
+        "tenure_group": "49-72 months",
+        "total_customers": 2239,
+        "churned_customers": 213,
+        "churn_rate_pct": 9.51
+      }
+    ]
+  },
+  {
+    "query_number": 5,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by gender (demographics) --------------------------------------------------------------------------- Business question: Does churn differ between Male and Female customers? SQL: JOIN customers to billing, group by gender. Explanation: Simple demographic churn comparison. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    c.gender,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM customers c\nJOIN billing b ON c.customerID = b.customerID\nGROUP BY c.gender\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "gender",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 2,
+    "rows": [
+      {
+        "gender": "Female",
+        "total_customers": 3488,
+        "churned_customers": 939,
+        "churn_rate_pct": 26.92
+      },
+      {
+        "gender": "Male",
+        "total_customers": 3555,
+        "churned_customers": 930,
+        "churn_rate_pct": 26.16
+      }
+    ]
+  },
+  {
+    "query_number": 6,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by senior citizen status (demographics) --------------------------------------------------------------------------- Business question: Do senior citizens churn at a different rate? SQL: JOIN customers to billing, group by SeniorCitizen (0/1). Explanation: SeniorCitizen is stored as 0/1; label it for readability. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    CASE c.SeniorCitizen WHEN 1 THEN 'Senior Citizen' ELSE 'Not Senior' END AS senior_citizen,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM customers c\nJOIN billing b ON c.customerID = b.customerID\nGROUP BY c.SeniorCitizen\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "senior_citizen",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 2,
+    "rows": [
+      {
+        "senior_citizen": "Senior Citizen",
+        "total_customers": 1142,
+        "churned_customers": 476,
+        "churn_rate_pct": 41.68
+      },
+      {
+        "senior_citizen": "Not Senior",
+        "total_customers": 5901,
+        "churned_customers": 1393,
+        "churn_rate_pct": 23.61
+      }
+    ]
+  },
+  {
+    "query_number": 7,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by partner status (demographics) --------------------------------------------------------------------------- Business question: Do customers with a partner churn less often? SQL: JOIN customers to billing, group by Partner. Explanation: Having a partner may increase account stickiness. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    c.Partner AS has_partner,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM customers c\nJOIN billing b ON c.customerID = b.customerID\nGROUP BY c.Partner\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "has_partner",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 2,
+    "rows": [
+      {
+        "has_partner": "No",
+        "total_customers": 3641,
+        "churned_customers": 1200,
+        "churn_rate_pct": 32.96
+      },
+      {
+        "has_partner": "Yes",
+        "total_customers": 3402,
+        "churned_customers": 669,
+        "churn_rate_pct": 19.66
+      }
+    ]
+  },
+  {
+    "query_number": 8,
+    "category": "basic",
+    "source_file": "sql/02_basic_analysis.sql",
+    "business_question": "Churn by dependents status (demographics) --------------------------------------------------------------------------- Business question: Do customers with dependents churn less often? SQL: JOIN customers to billing, group by Dependents. Explanation: Dependents may increase switching costs / stickiness. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    c.Dependents AS has_dependents,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM customers c\nJOIN billing b ON c.customerID = b.customerID\nGROUP BY c.Dependents\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "has_dependents",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 2,
+    "rows": [
+      {
+        "has_dependents": "No",
+        "total_customers": 4933,
+        "churned_customers": 1543,
+        "churn_rate_pct": 31.28
+      },
+      {
+        "has_dependents": "Yes",
+        "total_customers": 2110,
+        "churned_customers": 326,
+        "churn_rate_pct": 15.45
+      }
+    ]
+  },
+  {
+    "query_number": 9,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Churn by internet service --------------------------------------------------------------------------- Business question: How does churn differ across internet service types (DSL, Fiber optic, No internet service)? SQL: JOIN subscriptions to billing, group by InternetService. Explanation: Tests whether Fiber optic customers churn more than DSL or non-internet customers. Expected: Fiber optic highest churn. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    s.InternetService AS internet_service,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM subscriptions s\nJOIN billing b ON s.customerID = b.customerID\nGROUP BY s.InternetService\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "internet_service",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 3,
+    "rows": [
+      {
+        "internet_service": "Fiber optic",
+        "total_customers": 3096,
+        "churned_customers": 1297,
+        "churn_rate_pct": 41.89
+      },
+      {
+        "internet_service": "DSL",
+        "total_customers": 2421,
+        "churned_customers": 459,
+        "churn_rate_pct": 18.96
+      },
+      {
+        "internet_service": "No",
+        "total_customers": 1526,
+        "churned_customers": 113,
+        "churn_rate_pct": 7.4
+      }
+    ]
+  },
+  {
+    "query_number": 10,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Monthly charges associated with churned customers (revenue exposure) --------------------------------------------------------------------------- Business question: How much monthly recurring revenue is associated with churned customers (indicative revenue exposure)? SQL: sum MonthlyCharges where Churn = 'Yes', plus share of total. Explanation: Mirrors the EDA revenue exposure metric: cumulative MonthlyCharges of churned customers. Labeled indicative, not confirmed net loss. Interpretation: see reports/sql_analysis_report.md. Expected ~$139,130.85 (~30.50% of total monthly revenue).",
+    "sql": "SELECT\n    SUM(CASE WHEN Churn = 'Yes' THEN MonthlyCharges ELSE 0 END) AS monthly_revenue_exposure_churned_usd,\n    SUM(MonthlyCharges) AS total_monthly_revenue_usd,\n    ROUND(\n        100.0 * SUM(CASE WHEN Churn = 'Yes' THEN MonthlyCharges ELSE 0 END)\n        / SUM(MonthlyCharges), 2\n    ) AS pct_of_total_monthly_revenue,\n    SUM(CASE WHEN Churn = 'Yes' THEN TotalCharges ELSE 0 END) AS total_cumulative_revenue_exposure_churned_usd\nFROM billing;",
+    "columns": [
+      "monthly_revenue_exposure_churned_usd",
+      "total_monthly_revenue_usd",
+      "pct_of_total_monthly_revenue",
+      "total_cumulative_revenue_exposure_churned_usd"
+    ],
+    "row_count": 1,
+    "rows": [
+      {
+        "monthly_revenue_exposure_churned_usd": 139130.85,
+        "total_monthly_revenue_usd": 456116.6,
+        "pct_of_total_monthly_revenue": 30.5,
+        "total_cumulative_revenue_exposure_churned_usd": 2862926.9
+      }
+    ]
+  },
+  {
+    "query_number": 11,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Churn by tech support (add-on service) --------------------------------------------------------------------------- Business question: Do customers without Tech Support churn more? SQL: JOIN add_on_services to billing, group by TechSupport. Explanation: Technical enablement may reduce defection risk. Expected: TechSupport = 'No' churns much higher than 'Yes'. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    a.TechSupport AS has_tech_support,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM add_on_services a\nJOIN billing b ON a.customerID = b.customerID\nGROUP BY a.TechSupport\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "has_tech_support",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 3,
+    "rows": [
+      {
+        "has_tech_support": "No",
+        "total_customers": 3473,
+        "churned_customers": 1446,
+        "churn_rate_pct": 41.64
+      },
+      {
+        "has_tech_support": "Yes",
+        "total_customers": 2044,
+        "churned_customers": 310,
+        "churn_rate_pct": 15.17
+      },
+      {
+        "has_tech_support": "No internet service",
+        "total_customers": 1526,
+        "churned_customers": 113,
+        "churn_rate_pct": 7.4
+      }
+    ]
+  },
+  {
+    "query_number": 12,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Churn by online security (add-on service) --------------------------------------------------------------------------- Business question: Do customers without Online Security churn more? SQL: JOIN add_on_services to billing, group by OnlineSecurity. Explanation: Security add-ons may increase stickiness. Expected: OnlineSecurity = 'No' churns much higher than 'Yes'. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    a.OnlineSecurity AS has_online_security,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2) AS churn_rate_pct\nFROM add_on_services a\nJOIN billing b ON a.customerID = b.customerID\nGROUP BY a.OnlineSecurity\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "has_online_security",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 3,
+    "rows": [
+      {
+        "has_online_security": "No",
+        "total_customers": 3498,
+        "churned_customers": 1461,
+        "churn_rate_pct": 41.77
+      },
+      {
+        "has_online_security": "Yes",
+        "total_customers": 2019,
+        "churned_customers": 295,
+        "churn_rate_pct": 14.61
+      },
+      {
+        "has_online_security": "No internet service",
+        "total_customers": 1526,
+        "churned_customers": 113,
+        "churn_rate_pct": 7.4
+      }
+    ]
+  },
+  {
+    "query_number": 13,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "High-risk segment \u2014 month-to-month + fiber optic + no tech support --------------------------------------------------------------------------- Business question: Which combination of attributes defines a high-risk churn segment based on observed historical patterns? SQL: JOIN all four tables, filter to the observed high-risk combination, compute its churn rate and customer count. Explanation: Combines the three strongest individual churn drivers identified in EDA (Month-to-month contract, Fiber optic internet, no Tech Support) into a single observed high-risk segment. No causal claim \u2014 purely descriptive. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    COUNT(*) AS segment_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_in_segment,\n    ROUND(\n        100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2\n    ) AS segment_churn_rate_pct\nFROM customers c\nJOIN subscriptions s ON c.customerID = s.customerID\nJOIN add_on_services a ON c.customerID = a.customerID\nJOIN billing b ON c.customerID = b.customerID\nWHERE s.Contract = 'Month-to-month'\n  AND s.InternetService = 'Fiber optic'\n  AND a.TechSupport = 'No';",
+    "columns": [
+      "segment_customers",
+      "churned_in_segment",
+      "segment_churn_rate_pct"
+    ],
+    "row_count": 1,
+    "rows": [
+      {
+        "segment_customers": 1796,
+        "churned_in_segment": 1033,
+        "segment_churn_rate_pct": 57.52
+      }
+    ]
+  },
+  {
+    "query_number": 14,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "High-risk segments ranked (all contract \u00d7 internet \u00d7 tech support combos) --------------------------------------------------------------------------- Business question: Rank every contract \u00d7 internet service \u00d7 tech support combination by churn rate to prioritize retention targeting. SQL: CTE aggregates per combination; outer query orders by churn rate desc. Explanation: Surface-level segment ranking using only observed historical patterns. Supports prioritizing retention interventions. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "WITH segment_stats AS (\n    SELECT\n        s.Contract AS contract,\n        s.InternetService AS internet_service,\n        a.TechSupport AS tech_support,\n        COUNT(*) AS total_customers,\n        SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n        ROUND(\n            100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2\n        ) AS churn_rate_pct\n    FROM subscriptions s\n    JOIN add_on_services a ON s.customerID = a.customerID\n    JOIN billing b ON s.customerID = b.customerID\n    GROUP BY s.Contract, s.InternetService, a.TechSupport\n)\nSELECT\n    contract,\n    internet_service,\n    tech_support,\n    total_customers,\n    churned_customers,\n    churn_rate_pct\nFROM segment_stats\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "contract",
+      "internet_service",
+      "tech_support",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 15,
+    "rows": [
+      {
+        "contract": "Month-to-month",
+        "internet_service": "Fiber optic",
+        "tech_support": "No",
+        "total_customers": 1796,
+        "churned_customers": 1033,
+        "churn_rate_pct": 57.52
+      },
+      {
+        "contract": "Month-to-month",
+        "internet_service": "Fiber optic",
+        "tech_support": "Yes",
+        "total_customers": 332,
+        "churned_customers": 129,
+        "churn_rate_pct": 38.86
+      },
+      {
+        "contract": "Month-to-month",
+        "internet_service": "DSL",
+        "tech_support": "No",
+        "total_customers": 884,
+        "churned_customers": 317,
+        "churn_rate_pct": 35.86
+      },
+      {
+        "contract": "Month-to-month",
+        "internet_service": "DSL",
+        "tech_support": "Yes",
+        "total_customers": 339,
+        "churned_customers": 77,
+        "churn_rate_pct": 22.71
+      },
+      {
+        "contract": "One year",
+        "internet_service": "Fiber optic",
+        "tech_support": "Yes",
+        "total_customers": 226,
+        "churned_customers": 46,
+        "churn_rate_pct": 20.35
+      },
+      {
+        "contract": "Month-to-month",
+        "internet_service": "No",
+        "tech_support": "No internet service",
+        "total_customers": 524,
+        "churned_customers": 99,
+        "churn_rate_pct": 18.89
+      },
+      {
+        "contract": "One year",
+        "internet_service": "Fiber optic",
+        "tech_support": "No",
+        "total_customers": 313,
+        "churned_customers": 58,
+        "churn_rate_pct": 18.53
+      },
+      {
+        "contract": "One year",
+        "internet_service": "DSL",
+        "tech_support": "No",
+        "total_customers": 244,
+        "churned_customers": 24,
+        "churn_rate_pct": 9.84
+      },
+      {
+        "contract": "One year",
+        "internet_service": "DSL",
+        "tech_support": "Yes",
+        "total_customers": 326,
+        "churned_customers": 29,
+        "churn_rate_pct": 8.9
+      },
+      {
+        "contract": "Two year",
+        "internet_service": "Fiber optic",
+        "tech_support": "No",
+        "total_customers": 121,
+        "churned_customers": 10,
+        "churn_rate_pct": 8.26
+      },
+      {
+        "contract": "Two year",
+        "internet_service": "Fiber optic",
+        "tech_support": "Yes",
+        "total_customers": 308,
+        "churned_customers": 21,
+        "churn_rate_pct": 6.82
+      },
+      {
+        "contract": "Two year",
+        "internet_service": "DSL",
+        "tech_support": "No",
+        "total_customers": 115,
+        "churned_customers": 4,
+        "churn_rate_pct": 3.48
+      },
+      {
+        "contract": "One year",
+        "internet_service": "No",
+        "tech_support": "No internet service",
+        "total_customers": 364,
+        "churned_customers": 9,
+        "churn_rate_pct": 2.47
+      },
+      {
+        "contract": "Two year",
+        "internet_service": "DSL",
+        "tech_support": "Yes",
+        "total_customers": 513,
+        "churned_customers": 8,
+        "churn_rate_pct": 1.56
+      },
+      {
+        "contract": "Two year",
+        "internet_service": "No",
+        "tech_support": "No internet service",
+        "total_customers": 638,
+        "churned_customers": 5,
+        "churn_rate_pct": 0.78
+      }
+    ]
+  },
+  {
+    "query_number": 15,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Customer ranking by monthly charges using window functions --------------------------------------------------------------------------- Business question: Rank all customers by their monthly charges, showing both a dense rank and a row number for tie handling. SQL: window functions RANK() and ROW_NUMBER() over ORDER BY MonthlyCharges DESC. Explanation: Demonstrates window functions for customer-level ranking. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    b.customerID,\n    b.MonthlyCharges,\n    b.Churn,\n    RANK() OVER (ORDER BY b.MonthlyCharges DESC) AS monthly_charges_rank,\n    ROW_NUMBER() OVER (ORDER BY b.MonthlyCharges DESC) AS monthly_charges_row_number\nFROM billing b\nORDER BY b.MonthlyCharges DESC\nLIMIT 20;",
+    "columns": [
+      "customerID",
+      "MonthlyCharges",
+      "Churn",
+      "monthly_charges_rank",
+      "monthly_charges_row_number"
+    ],
+    "row_count": 20,
+    "rows": [
+      {
+        "customerID": "7569-NMZYQ",
+        "MonthlyCharges": 118.75,
+        "Churn": "No",
+        "monthly_charges_rank": 1,
+        "monthly_charges_row_number": 1
+      },
+      {
+        "customerID": "8984-HPEMB",
+        "MonthlyCharges": 118.65,
+        "Churn": "No",
+        "monthly_charges_rank": 2,
+        "monthly_charges_row_number": 2
+      },
+      {
+        "customerID": "5989-AXPUC",
+        "MonthlyCharges": 118.6,
+        "Churn": "No",
+        "monthly_charges_rank": 3,
+        "monthly_charges_row_number": 3
+      },
+      {
+        "customerID": "5734-EJKXG",
+        "MonthlyCharges": 118.6,
+        "Churn": "No",
+        "monthly_charges_rank": 3,
+        "monthly_charges_row_number": 4
+      },
+      {
+        "customerID": "8199-ZLLSA",
+        "MonthlyCharges": 118.35,
+        "Churn": "Yes",
+        "monthly_charges_rank": 5,
+        "monthly_charges_row_number": 5
+      },
+      {
+        "customerID": "9924-JPRMC",
+        "MonthlyCharges": 118.2,
+        "Churn": "No",
+        "monthly_charges_rank": 6,
+        "monthly_charges_row_number": 6
+      },
+      {
+        "customerID": "2889-FPWRM",
+        "MonthlyCharges": 117.8,
+        "Churn": "Yes",
+        "monthly_charges_rank": 7,
+        "monthly_charges_row_number": 7
+      },
+      {
+        "customerID": "3810-DVDQQ",
+        "MonthlyCharges": 117.6,
+        "Churn": "No",
+        "monthly_charges_rank": 8,
+        "monthly_charges_row_number": 8
+      },
+      {
+        "customerID": "9739-JLPQJ",
+        "MonthlyCharges": 117.5,
+        "Churn": "No",
+        "monthly_charges_rank": 9,
+        "monthly_charges_row_number": 9
+      },
+      {
+        "customerID": "2302-ANTDP",
+        "MonthlyCharges": 117.45,
+        "Churn": "Yes",
+        "monthly_charges_rank": 10,
+        "monthly_charges_row_number": 10
+      },
+      {
+        "customerID": "6904-JLBGY",
+        "MonthlyCharges": 117.35,
+        "Churn": "No",
+        "monthly_charges_rank": 11,
+        "monthly_charges_row_number": 11
+      },
+      {
+        "customerID": "4282-MSACW",
+        "MonthlyCharges": 117.2,
+        "Churn": "No",
+        "monthly_charges_rank": 12,
+        "monthly_charges_row_number": 12
+      },
+      {
+        "customerID": "6650-BWFRT",
+        "MonthlyCharges": 117.15,
+        "Churn": "No",
+        "monthly_charges_rank": 13,
+        "monthly_charges_row_number": 13
+      },
+      {
+        "customerID": "9788-HNGUT",
+        "MonthlyCharges": 116.95,
+        "Churn": "No",
+        "monthly_charges_rank": 14,
+        "monthly_charges_row_number": 14
+      },
+      {
+        "customerID": "1488-PBLJN",
+        "MonthlyCharges": 116.85,
+        "Churn": "No",
+        "monthly_charges_rank": 15,
+        "monthly_charges_row_number": 15
+      },
+      {
+        "customerID": "0017-IUDMW",
+        "MonthlyCharges": 116.8,
+        "Churn": "No",
+        "monthly_charges_rank": 16,
+        "monthly_charges_row_number": 16
+      },
+      {
+        "customerID": "8628-MFKAX",
+        "MonthlyCharges": 116.75,
+        "Churn": "No",
+        "monthly_charges_rank": 17,
+        "monthly_charges_row_number": 17
+      },
+      {
+        "customerID": "3680-CTHUH",
+        "MonthlyCharges": 116.6,
+        "Churn": "No",
+        "monthly_charges_rank": 18,
+        "monthly_charges_row_number": 18
+      },
+      {
+        "customerID": "3258-ZKPAI",
+        "MonthlyCharges": 116.6,
+        "Churn": "No",
+        "monthly_charges_rank": 18,
+        "monthly_charges_row_number": 19
+      },
+      {
+        "customerID": "3795-CAWEX",
+        "MonthlyCharges": 116.55,
+        "Churn": "No",
+        "monthly_charges_rank": 20,
+        "monthly_charges_row_number": 20
+      }
+    ]
+  },
+  {
+    "query_number": 16,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Customer ranking by tenure within each contract type (window function) --------------------------------------------------------------------------- Business question: Within each contract type, which customers have the longest tenure (most loyal), ranked? SQL: RANK() partitioned by Contract, ordered by tenure DESC. Explanation: Shows how window functions can rank within groups (partitions). Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    b.customerID,\n    s.Contract,\n    c.tenure,\n    b.Churn,\n    RANK() OVER (PARTITION BY s.Contract ORDER BY c.tenure DESC) AS tenure_rank_within_contract\nFROM customers c\nJOIN subscriptions s ON c.customerID = s.customerID\nJOIN billing b ON c.customerID = b.customerID\nORDER BY s.Contract, tenure_rank_within_contract\nLIMIT 30;",
+    "columns": [
+      "customerID",
+      "Contract",
+      "tenure",
+      "Churn",
+      "tenure_rank_within_contract"
+    ],
+    "row_count": 30,
+    "rows": [
+      {
+        "customerID": "9481-IEBZY",
+        "Contract": "Month-to-month",
+        "tenure": 72,
+        "Churn": "No",
+        "tenure_rank_within_contract": 1
+      },
+      {
+        "customerID": "0129-KPTWJ",
+        "Contract": "Month-to-month",
+        "tenure": 72,
+        "Churn": "No",
+        "tenure_rank_within_contract": 1
+      },
+      {
+        "customerID": "3144-KMTWZ",
+        "Contract": "Month-to-month",
+        "tenure": 71,
+        "Churn": "No",
+        "tenure_rank_within_contract": 3
+      },
+      {
+        "customerID": "2674-MLXMN",
+        "Contract": "Month-to-month",
+        "tenure": 71,
+        "Churn": "No",
+        "tenure_rank_within_contract": 3
+      },
+      {
+        "customerID": "3528-HFRIQ",
+        "Contract": "Month-to-month",
+        "tenure": 71,
+        "Churn": "No",
+        "tenure_rank_within_contract": 3
+      },
+      {
+        "customerID": "2615-YVMYX",
+        "Contract": "Month-to-month",
+        "tenure": 71,
+        "Churn": "No",
+        "tenure_rank_within_contract": 3
+      },
+      {
+        "customerID": "5287-QWLKY",
+        "Contract": "Month-to-month",
+        "tenure": 71,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 3
+      },
+      {
+        "customerID": "5740-YHGTW",
+        "Contract": "Month-to-month",
+        "tenure": 70,
+        "Churn": "No",
+        "tenure_rank_within_contract": 8
+      },
+      {
+        "customerID": "5804-HYIEZ",
+        "Contract": "Month-to-month",
+        "tenure": 70,
+        "Churn": "No",
+        "tenure_rank_within_contract": 8
+      },
+      {
+        "customerID": "4550-VBOFE",
+        "Contract": "Month-to-month",
+        "tenure": 70,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 8
+      },
+      {
+        "customerID": "2988-GBIVW",
+        "Contract": "Month-to-month",
+        "tenure": 70,
+        "Churn": "No",
+        "tenure_rank_within_contract": 8
+      },
+      {
+        "customerID": "0979-PHULV",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "1170-SASML",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "No",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "1891-FZYSA",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "5502-RLUYV",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "8755-IWJHN",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "No",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "3865-ZYKAD",
+        "Contract": "Month-to-month",
+        "tenure": 69,
+        "Churn": "No",
+        "tenure_rank_within_contract": 12
+      },
+      {
+        "customerID": "9577-WJVCQ",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "6952-OMNWB",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "6818-WOBHJ",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "3893-JRNFS",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "4098-NAUKP",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "0324-BRPCJ",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "7821-DPRQE",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "8756-RDDLT",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "9090-SGQXL",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "Yes",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "4989-LIXVT",
+        "Contract": "Month-to-month",
+        "tenure": 68,
+        "Churn": "No",
+        "tenure_rank_within_contract": 18
+      },
+      {
+        "customerID": "9350-VLHMB",
+        "Contract": "Month-to-month",
+        "tenure": 67,
+        "Churn": "No",
+        "tenure_rank_within_contract": 28
+      },
+      {
+        "customerID": "2452-KDRRH",
+        "Contract": "Month-to-month",
+        "tenure": 67,
+        "Churn": "No",
+        "tenure_rank_within_contract": 28
+      },
+      {
+        "customerID": "6173-GOLSU",
+        "Contract": "Month-to-month",
+        "tenure": 67,
+        "Churn": "No",
+        "tenure_rank_within_contract": 28
+      }
+    ]
+  },
+  {
+    "query_number": 17,
+    "category": "intermediate",
+    "source_file": "sql/03_intermediate_analysis.sql",
+    "business_question": "Average monthly charges by churn status (subquery) --------------------------------------------------------------------------- Business question: Do churned customers pay higher or lower average monthly charges than retained customers? SQL: subquery computes per-status averages; outer query labels them. Explanation: Connects charges to churn outcome for revenue-risk context. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    status,\n    total_customers,\n    churned_customers,\n    ROUND(avg_monthly_charges, 2) AS avg_monthly_charges_usd\nFROM (\n    SELECT\n        Churn AS status,\n        COUNT(*) AS total_customers,\n        SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n        AVG(MonthlyCharges) AS avg_monthly_charges\n    FROM billing\n    GROUP BY Churn\n)\nORDER BY avg_monthly_charges DESC;",
+    "columns": [
+      "status",
+      "total_customers",
+      "churned_customers",
+      "avg_monthly_charges_usd"
+    ],
+    "row_count": 2,
+    "rows": [
+      {
+        "status": "Yes",
+        "total_customers": 1869,
+        "churned_customers": 1869,
+        "avg_monthly_charges_usd": 74.44
+      },
+      {
+        "status": "No",
+        "total_customers": 5174,
+        "churned_customers": 0,
+        "avg_monthly_charges_usd": 61.27
+      }
+    ]
+  },
+  {
+    "query_number": 18,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "Churn rate by tenure group AND contract type (two-dimensional) --------------------------------------------------------------------------- Business question: Within each tenure group, how does contract type affect churn? Identifies where short-tenure month-to-month customers concentrate. SQL: CTE buckets tenure; join subscriptions & billing; group by both. Explanation: Two-dimensional cross-tabulation of tenure group \u00d7 contract. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "WITH tenure_grouped AS (\n    SELECT\n        c.customerID,\n        c.tenure,\n        CASE\n            WHEN c.tenure BETWEEN 0 AND 12 THEN '0-12 months'\n            WHEN c.tenure BETWEEN 13 AND 24 THEN '13-24 months'\n            WHEN c.tenure BETWEEN 25 AND 48 THEN '25-48 months'\n            ELSE '49-72 months'\n        END AS tenure_group\n    FROM customers c\n)\nSELECT\n    tg.tenure_group,\n    s.Contract AS contract_type,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(\n        100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2\n    ) AS churn_rate_pct\nFROM tenure_grouped tg\nJOIN subscriptions s ON tg.customerID = s.customerID\nJOIN billing b ON tg.customerID = b.customerID\nGROUP BY tg.tenure_group, s.Contract\nORDER BY\n    CASE tg.tenure_group\n        WHEN '0-12 months' THEN 1\n        WHEN '13-24 months' THEN 2\n        WHEN '25-48 months' THEN 3\n        ELSE 4\n    END,\n    churn_rate_pct DESC;",
+    "columns": [
+      "tenure_group",
+      "contract_type",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 12,
+    "rows": [
+      {
+        "tenure_group": "0-12 months",
+        "contract_type": "Month-to-month",
+        "total_customers": 1994,
+        "churned_customers": 1024,
+        "churn_rate_pct": 51.35
+      },
+      {
+        "tenure_group": "0-12 months",
+        "contract_type": "One year",
+        "total_customers": 124,
+        "churned_customers": 13,
+        "churn_rate_pct": 10.48
+      },
+      {
+        "tenure_group": "0-12 months",
+        "contract_type": "Two year",
+        "total_customers": 68,
+        "churned_customers": 0,
+        "churn_rate_pct": 0.0
+      },
+      {
+        "tenure_group": "13-24 months",
+        "contract_type": "Month-to-month",
+        "total_customers": 737,
+        "churned_customers": 278,
+        "churn_rate_pct": 37.72
+      },
+      {
+        "tenure_group": "13-24 months",
+        "contract_type": "One year",
+        "total_customers": 197,
+        "churned_customers": 16,
+        "churn_rate_pct": 8.12
+      },
+      {
+        "tenure_group": "13-24 months",
+        "contract_type": "Two year",
+        "total_customers": 90,
+        "churned_customers": 0,
+        "churn_rate_pct": 0.0
+      },
+      {
+        "tenure_group": "25-48 months",
+        "contract_type": "Month-to-month",
+        "total_customers": 802,
+        "churned_customers": 264,
+        "churn_rate_pct": 32.92
+      },
+      {
+        "tenure_group": "25-48 months",
+        "contract_type": "One year",
+        "total_customers": 518,
+        "churned_customers": 55,
+        "churn_rate_pct": 10.62
+      },
+      {
+        "tenure_group": "25-48 months",
+        "contract_type": "Two year",
+        "total_customers": 274,
+        "churned_customers": 6,
+        "churn_rate_pct": 2.19
+      },
+      {
+        "tenure_group": "49-72 months",
+        "contract_type": "Month-to-month",
+        "total_customers": 342,
+        "churned_customers": 89,
+        "churn_rate_pct": 26.02
+      },
+      {
+        "tenure_group": "49-72 months",
+        "contract_type": "One year",
+        "total_customers": 634,
+        "churned_customers": 82,
+        "churn_rate_pct": 12.93
+      },
+      {
+        "tenure_group": "49-72 months",
+        "contract_type": "Two year",
+        "total_customers": 1263,
+        "churned_customers": 42,
+        "churn_rate_pct": 3.33
+      }
+    ]
+  },
+  {
+    "query_number": 19,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "Churn by paperless billing \u00d7 payment method (cross-tab) --------------------------------------------------------------------------- Business question: Does paperless billing combined with a manual payment method (Electronic check) drive higher churn? SQL: JOIN subscriptions to billing; group by PaperlessBilling \u00d7 PaymentMethod. Explanation: Conditional aggregation across two billing-related dimensions. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    s.PaperlessBilling AS paperless_billing,\n    b.PaymentMethod AS payment_method,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(\n        100.0 * SUM(CASE WHEN b.Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2\n    ) AS churn_rate_pct\nFROM subscriptions s\nJOIN billing b ON s.customerID = b.customerID\nGROUP BY s.PaperlessBilling, b.PaymentMethod\nORDER BY churn_rate_pct DESC;",
+    "columns": [
+      "paperless_billing",
+      "payment_method",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 8,
+    "rows": [
+      {
+        "paperless_billing": "Yes",
+        "payment_method": "Electronic check",
+        "total_customers": 1742,
+        "churned_customers": 867,
+        "churn_rate_pct": 49.77
+      },
+      {
+        "paperless_billing": "No",
+        "payment_method": "Electronic check",
+        "total_customers": 623,
+        "churned_customers": 204,
+        "churn_rate_pct": 32.74
+      },
+      {
+        "paperless_billing": "Yes",
+        "payment_method": "Mailed check",
+        "total_customers": 656,
+        "churned_customers": 179,
+        "churn_rate_pct": 27.29
+      },
+      {
+        "paperless_billing": "Yes",
+        "payment_method": "Bank transfer (automatic)",
+        "total_customers": 891,
+        "churned_customers": 186,
+        "churn_rate_pct": 20.88
+      },
+      {
+        "paperless_billing": "Yes",
+        "payment_method": "Credit card (automatic)",
+        "total_customers": 882,
+        "churned_customers": 168,
+        "churn_rate_pct": 19.05
+      },
+      {
+        "paperless_billing": "No",
+        "payment_method": "Mailed check",
+        "total_customers": 956,
+        "churned_customers": 129,
+        "churn_rate_pct": 13.49
+      },
+      {
+        "paperless_billing": "No",
+        "payment_method": "Bank transfer (automatic)",
+        "total_customers": 653,
+        "churned_customers": 72,
+        "churn_rate_pct": 11.03
+      },
+      {
+        "paperless_billing": "No",
+        "payment_method": "Credit card (automatic)",
+        "total_customers": 640,
+        "churned_customers": 64,
+        "churn_rate_pct": 10.0
+      }
+    ]
+  },
+  {
+    "query_number": 20,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "Customers with zero tenure but non-month-to-month contract (anomaly check) --------------------------------------------------------------------------- Business question: Are there customers with tenure = 0 who are NOT on a month-to-month contract (data-quality / business-rule anomaly)? SQL: JOIN customers to subscriptions & billing; filter tenure = 0 AND Contract <> 'Month-to-month'; count them. Explanation: A brand-new customer (tenure 0) should logically start on month-to-month; anything else is worth reviewing. Not a data error per se, but an operational anomaly. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    c.customerID,\n    c.tenure,\n    s.Contract,\n    b.Churn,\n    b.MonthlyCharges\nFROM customers c\nJOIN subscriptions s ON c.customerID = s.customerID\nJOIN billing b ON c.customerID = b.customerID\nWHERE c.tenure = 0\n  AND s.Contract <> 'Month-to-month'\nORDER BY c.customerID;",
+    "columns": [
+      "customerID",
+      "tenure",
+      "Contract",
+      "Churn",
+      "MonthlyCharges"
+    ],
+    "row_count": 11,
+    "rows": [
+      {
+        "customerID": "1371-DWPAZ",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 56.05
+      },
+      {
+        "customerID": "2520-SGTTA",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 20.0
+      },
+      {
+        "customerID": "2775-SEFEE",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 61.9
+      },
+      {
+        "customerID": "2923-ARZLG",
+        "tenure": 0,
+        "Contract": "One year",
+        "Churn": "No",
+        "MonthlyCharges": 19.7
+      },
+      {
+        "customerID": "3115-CZMZD",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 20.25
+      },
+      {
+        "customerID": "3213-VVOLG",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 25.35
+      },
+      {
+        "customerID": "4075-WKNIU",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 73.35
+      },
+      {
+        "customerID": "4367-NUYAO",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 25.75
+      },
+      {
+        "customerID": "4472-LVYGI",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 52.55
+      },
+      {
+        "customerID": "5709-LVOEQ",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 80.85
+      },
+      {
+        "customerID": "7644-OMVMY",
+        "tenure": 0,
+        "Contract": "Two year",
+        "Churn": "No",
+        "MonthlyCharges": 19.85
+      }
+    ]
+  },
+  {
+    "query_number": 21,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "Monthly revenue exposure by contract type (churned customers only) --------------------------------------------------------------------------- Business question: Which contract type contributes the most indicative monthly revenue exposure from churned customers? SQL: JOIN subscriptions to billing; filter Churn = 'Yes'; sum MonthlyCharges per contract; rank with window function. Explanation: Connects revenue exposure to contract type; identifies where retention investment protects the most recurring revenue. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "WITH contract_exposure AS (\n    SELECT\n        s.Contract AS contract_type,\n        COUNT(*) AS churned_customers,\n        ROUND(SUM(CASE WHEN b.Churn = 'Yes' THEN b.MonthlyCharges ELSE 0 END), 2) AS monthly_revenue_exposure_usd\n    FROM subscriptions s\n    JOIN billing b ON s.customerID = b.customerID\n    WHERE b.Churn = 'Yes'\n    GROUP BY s.Contract\n)\nSELECT\n    contract_type,\n    churned_customers,\n    monthly_revenue_exposure_usd,\n    RANK() OVER (ORDER BY monthly_revenue_exposure_usd DESC) AS exposure_rank\nFROM contract_exposure\nORDER BY exposure_rank;",
+    "columns": [
+      "contract_type",
+      "churned_customers",
+      "monthly_revenue_exposure_usd",
+      "exposure_rank"
+    ],
+    "row_count": 3,
+    "rows": [
+      {
+        "contract_type": "Month-to-month",
+        "churned_customers": 1655,
+        "monthly_revenue_exposure_usd": 120847.1,
+        "exposure_rank": 1
+      },
+      {
+        "contract_type": "One year",
+        "churned_customers": 166,
+        "monthly_revenue_exposure_usd": 14118.45,
+        "exposure_rank": 2
+      },
+      {
+        "contract_type": "Two year",
+        "churned_customers": 48,
+        "monthly_revenue_exposure_usd": 4165.3,
+        "exposure_rank": 3
+      }
+    ]
+  },
+  {
+    "query_number": 22,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "High-risk scoring \u2014 composite churn-risk score per customer --------------------------------------------------------------------------- Business question: Assign each customer an observed-pattern churn-risk score (0\u20133) based on how many high-risk attributes they exhibit, then rank. SQL: CTE computes per-customer risk indicators via CASE WHEN; outer query sums them into a score and ranks with window function. Explanation: Risk factors (observed historically, not causal): Month-to-month contract, Fiber optic internet, No Tech Support. Score = count of these factors present. Higher score = higher observed risk. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "WITH risk_factors AS (\n    SELECT\n        b.customerID,\n        b.Churn,\n        CASE WHEN s.Contract = 'Month-to-month' THEN 1 ELSE 0 END AS risk_month_to_month,\n        CASE WHEN s.InternetService = 'Fiber optic' THEN 1 ELSE 0 END AS risk_fiber_optic,\n        CASE WHEN a.TechSupport = 'No' THEN 1 ELSE 0 END AS risk_no_tech_support\n    FROM billing b\n    JOIN subscriptions s ON b.customerID = s.customerID\n    JOIN add_on_services a ON b.customerID = a.customerID\n),\nscored AS (\n    SELECT\n        customerID,\n        Churn,\n        risk_month_to_month,\n        risk_fiber_optic,\n        risk_no_tech_support,\n        (risk_month_to_month + risk_fiber_optic + risk_no_tech_support) AS risk_score\n    FROM risk_factors\n)\nSELECT\n    customerID,\n    Churn,\n    risk_month_to_month,\n    risk_fiber_optic,\n    risk_no_tech_support,\n    risk_score,\n    RANK() OVER (ORDER BY risk_score DESC, customerID) AS risk_rank\nFROM scored\nORDER BY risk_score DESC, customerID\nLIMIT 30;",
+    "columns": [
+      "customerID",
+      "Churn",
+      "risk_month_to_month",
+      "risk_fiber_optic",
+      "risk_no_tech_support",
+      "risk_score",
+      "risk_rank"
+    ],
+    "row_count": 30,
+    "rows": [
+      {
+        "customerID": "0004-TLHLJ",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 1
+      },
+      {
+        "customerID": "0011-IGKFF",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 2
+      },
+      {
+        "customerID": "0018-NYROU",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 3
+      },
+      {
+        "customerID": "0021-IKXGC",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 4
+      },
+      {
+        "customerID": "0023-XUOPT",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 5
+      },
+      {
+        "customerID": "0027-KWYKW",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 6
+      },
+      {
+        "customerID": "0058-EVZWM",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 7
+      },
+      {
+        "customerID": "0060-FUALY",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 8
+      },
+      {
+        "customerID": "0064-YIJGF",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 9
+      },
+      {
+        "customerID": "0093-EXYQL",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 10
+      },
+      {
+        "customerID": "0093-XWZFY",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 11
+      },
+      {
+        "customerID": "0094-OIFMO",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 12
+      },
+      {
+        "customerID": "0107-YHINA",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 13
+      },
+      {
+        "customerID": "0111-KLBQG",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 14
+      },
+      {
+        "customerID": "0112-QAWRZ",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 15
+      },
+      {
+        "customerID": "0114-PEGZZ",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 16
+      },
+      {
+        "customerID": "0118-JPNOY",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 17
+      },
+      {
+        "customerID": "0122-OAHPZ",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 18
+      },
+      {
+        "customerID": "0129-KPTWJ",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 19
+      },
+      {
+        "customerID": "0130-SXOUN",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 20
+      },
+      {
+        "customerID": "0135-NMXAP",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 21
+      },
+      {
+        "customerID": "0137-OCGAB",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 22
+      },
+      {
+        "customerID": "0139-IVFJG",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 23
+      },
+      {
+        "customerID": "0141-YEAYS",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 24
+      },
+      {
+        "customerID": "0148-DCDOS",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 25
+      },
+      {
+        "customerID": "0151-ONTOV",
+        "Churn": "Yes",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 26
+      },
+      {
+        "customerID": "0168-XZKBB",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 27
+      },
+      {
+        "customerID": "0178-SZBHO",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 28
+      },
+      {
+        "customerID": "0187-QSXOE",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 29
+      },
+      {
+        "customerID": "0187-WZNAB",
+        "Churn": "No",
+        "risk_month_to_month": 1,
+        "risk_fiber_optic": 1,
+        "risk_no_tech_support": 1,
+        "risk_score": 3,
+        "risk_rank": 30
+      }
+    ]
+  },
+  {
+    "query_number": 23,
+    "category": "advanced",
+    "source_file": "sql/04_advanced_analysis.sql",
+    "business_question": "Average tenure of churned vs retained customers (subquery) --------------------------------------------------------------------------- Business question: Is the average tenure of churned customers materially lower than retained customers (early-life churn)? SQL: subquery computes average tenure per churn status; outer query computes the gap between retained and churned average tenure. Explanation: Quantifies the onboarding cliff in months. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    churned.avg_tenure_churned_months,\n    retained.avg_tenure_retained_months,\n    ROUND(retained.avg_tenure_retained_months - churned.avg_tenure_churned_months, 2) AS tenure_gap_months\nFROM (\n    SELECT AVG(c.tenure) AS avg_tenure_churned_months\n    FROM customers c\n    JOIN billing b ON c.customerID = b.customerID\n    WHERE b.Churn = 'Yes'\n) churned\nCROSS JOIN (\n    SELECT AVG(c.tenure) AS avg_tenure_retained_months\n    FROM customers c\n    JOIN billing b ON c.customerID = b.customerID\n    WHERE b.Churn = 'No'\n) retained;",
+    "columns": [
+      "avg_tenure_churned_months",
+      "avg_tenure_retained_months",
+      "tenure_gap_months"
+    ],
+    "row_count": 1,
+    "rows": [
+      {
+        "avg_tenure_churned_months": 17.979133226324237,
+        "avg_tenure_retained_months": 37.56996521066873,
+        "tenure_gap_months": 19.59
+      }
+    ]
+  },
+  {
+    "query_number": 24,
+    "category": "views",
+    "source_file": "sql/05_business_views.sql",
+    "business_question": "Churn by tenure group \u00d7 internet service (using the summary view) --------------------------------------------------------------------------- Business question: Within each tenure group, how does internet service type affect churn? Helps target service-quality improvements by customer lifecycle stage. SQL: groups v_customer_churn_summary by tenure_group \u00d7 InternetService. Explanation: Two-dimensional cross-tabulation built on the reusable view rather than re-joining base tables. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    tenure_group,\n    InternetService,\n    COUNT(*) AS total_customers,\n    SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) AS churned_customers,\n    ROUND(\n        100.0 * SUM(CASE WHEN Churn = 'Yes' THEN 1 ELSE 0 END) / COUNT(*), 2\n    ) AS churn_rate_pct\nFROM v_customer_churn_summary\nGROUP BY tenure_group, InternetService\nORDER BY\n    CASE tenure_group\n        WHEN '0-12 months' THEN 1\n        WHEN '13-24 months' THEN 2\n        WHEN '25-48 months' THEN 3\n        ELSE 4\n    END,\n    churn_rate_pct DESC;",
+    "columns": [
+      "tenure_group",
+      "InternetService",
+      "total_customers",
+      "churned_customers",
+      "churn_rate_pct"
+    ],
+    "row_count": 12,
+    "rows": [
+      {
+        "tenure_group": "0-12 months",
+        "InternetService": "Fiber optic",
+        "total_customers": 923,
+        "churned_customers": 645,
+        "churn_rate_pct": 69.88
+      },
+      {
+        "tenure_group": "0-12 months",
+        "InternetService": "DSL",
+        "total_customers": 750,
+        "churned_customers": 300,
+        "churn_rate_pct": 40.0
+      },
+      {
+        "tenure_group": "0-12 months",
+        "InternetService": "No",
+        "total_customers": 513,
+        "churned_customers": 92,
+        "churn_rate_pct": 17.93
+      },
+      {
+        "tenure_group": "13-24 months",
+        "InternetService": "Fiber optic",
+        "total_customers": 449,
+        "churned_customers": 219,
+        "churn_rate_pct": 48.78
+      },
+      {
+        "tenure_group": "13-24 months",
+        "InternetService": "DSL",
+        "total_customers": 336,
+        "churned_customers": 66,
+        "churn_rate_pct": 19.64
+      },
+      {
+        "tenure_group": "13-24 months",
+        "InternetService": "No",
+        "total_customers": 239,
+        "churned_customers": 9,
+        "churn_rate_pct": 3.77
+      },
+      {
+        "tenure_group": "25-48 months",
+        "InternetService": "Fiber optic",
+        "total_customers": 710,
+        "churned_customers": 260,
+        "churn_rate_pct": 36.62
+      },
+      {
+        "tenure_group": "25-48 months",
+        "InternetService": "DSL",
+        "total_customers": 547,
+        "churned_customers": 59,
+        "churn_rate_pct": 10.79
+      },
+      {
+        "tenure_group": "25-48 months",
+        "InternetService": "No",
+        "total_customers": 337,
+        "churned_customers": 6,
+        "churn_rate_pct": 1.78
+      },
+      {
+        "tenure_group": "49-72 months",
+        "InternetService": "Fiber optic",
+        "total_customers": 1014,
+        "churned_customers": 173,
+        "churn_rate_pct": 17.06
+      },
+      {
+        "tenure_group": "49-72 months",
+        "InternetService": "DSL",
+        "total_customers": 788,
+        "churned_customers": 34,
+        "churn_rate_pct": 4.31
+      },
+      {
+        "tenure_group": "49-72 months",
+        "InternetService": "No",
+        "total_customers": 437,
+        "churned_customers": 6,
+        "churn_rate_pct": 1.37
+      }
+    ]
+  },
+  {
+    "query_number": 25,
+    "category": "views",
+    "source_file": "sql/05_business_views.sql",
+    "business_question": "Top churned customers by monthly charges (revenue at risk, ranked) --------------------------------------------------------------------------- Business question: Which churned customers represent the largest monthly recurring revenue at risk, ranked? Prioritizes win-back outreach by value. SQL: window function RANK() over MonthlyCharges DESC, filtered to Churn = 'Yes', from the summary view. Explanation: Combines revenue exposure with customer-level ranking for actionable win-back prioritization. Indicative revenue at risk, not confirmed loss. Interpretation: see reports/sql_analysis_report.md.",
+    "sql": "SELECT\n    customerID,\n    tenure_group,\n    Contract,\n    InternetService,\n    PaymentMethod,\n    MonthlyCharges AS monthly_charges_usd,\n    TotalCharges AS total_charges_usd,\n    RANK() OVER (ORDER BY MonthlyCharges DESC) AS revenue_at_risk_rank\nFROM v_customer_churn_summary\nWHERE Churn = 'Yes'\nORDER BY MonthlyCharges DESC\nLIMIT 20;",
+    "columns": [
+      "customerID",
+      "tenure_group",
+      "Contract",
+      "InternetService",
+      "PaymentMethod",
+      "monthly_charges_usd",
+      "total_charges_usd",
+      "revenue_at_risk_rank"
+    ],
+    "row_count": 20,
+    "rows": [
+      {
+        "customerID": "8199-ZLLSA",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 118.35,
+        "total_charges_usd": 7804.15,
+        "revenue_at_risk_rank": 1
+      },
+      {
+        "customerID": "2889-FPWRM",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 117.8,
+        "total_charges_usd": 8684.8,
+        "revenue_at_risk_rank": 2
+      },
+      {
+        "customerID": "2302-ANTDP",
+        "tenure_group": "25-48 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 117.45,
+        "total_charges_usd": 5438.9,
+        "revenue_at_risk_rank": 3
+      },
+      {
+        "customerID": "9053-JZFKV",
+        "tenure_group": "49-72 months",
+        "Contract": "Two year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Credit card (automatic)",
+        "monthly_charges_usd": 116.2,
+        "total_charges_usd": 7752.3,
+        "revenue_at_risk_rank": 4
+      },
+      {
+        "customerID": "1444-VVSGW",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Credit card (automatic)",
+        "monthly_charges_usd": 115.65,
+        "total_charges_usd": 7968.85,
+        "revenue_at_risk_rank": 5
+      },
+      {
+        "customerID": "0201-OAMXR",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Credit card (automatic)",
+        "monthly_charges_usd": 115.55,
+        "total_charges_usd": 8127.6,
+        "revenue_at_risk_rank": 6
+      },
+      {
+        "customerID": "4361-BKAXE",
+        "tenure_group": "25-48 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 114.5,
+        "total_charges_usd": 4527.45,
+        "revenue_at_risk_rank": 7
+      },
+      {
+        "customerID": "1555-DJEQW",
+        "tenure_group": "49-72 months",
+        "Contract": "Two year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 114.2,
+        "total_charges_usd": 7723.9,
+        "revenue_at_risk_rank": 8
+      },
+      {
+        "customerID": "9158-VCTQB",
+        "tenure_group": "25-48 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 113.6,
+        "total_charges_usd": 4594.95,
+        "revenue_at_risk_rank": 9
+      },
+      {
+        "customerID": "7279-BUYWN",
+        "tenure_group": "25-48 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 113.2,
+        "total_charges_usd": 4689.5,
+        "revenue_at_risk_rank": 10
+      },
+      {
+        "customerID": "5271-YNWVR",
+        "tenure_group": "49-72 months",
+        "Contract": "Two year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 113.15,
+        "total_charges_usd": 7856.0,
+        "revenue_at_risk_rank": 11
+      },
+      {
+        "customerID": "1583-IHQZE",
+        "tenure_group": "0-12 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Mailed check",
+        "monthly_charges_usd": 112.95,
+        "total_charges_usd": 1384.75,
+        "revenue_at_risk_rank": 12
+      },
+      {
+        "customerID": "5236-PERKL",
+        "tenure_group": "49-72 months",
+        "Contract": "Two year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Bank transfer (automatic)",
+        "monthly_charges_usd": 112.95,
+        "total_charges_usd": 6465.0,
+        "revenue_at_risk_rank": 12
+      },
+      {
+        "customerID": "2403-BCASL",
+        "tenure_group": "25-48 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 111.95,
+        "total_charges_usd": 4534.9,
+        "revenue_at_risk_rank": 14
+      },
+      {
+        "customerID": "6664-FPDAC",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 111.95,
+        "total_charges_usd": 6418.9,
+        "revenue_at_risk_rank": 14
+      },
+      {
+        "customerID": "3090-HAWSU",
+        "tenure_group": "49-72 months",
+        "Contract": "Two year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Credit card (automatic)",
+        "monthly_charges_usd": 111.6,
+        "total_charges_usd": 6876.05,
+        "revenue_at_risk_rank": 16
+      },
+      {
+        "customerID": "2659-VXMWZ",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 111.3,
+        "total_charges_usd": 7482.1,
+        "revenue_at_risk_rank": 17
+      },
+      {
+        "customerID": "9249-FXSCK",
+        "tenure_group": "49-72 months",
+        "Contract": "One year",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Credit card (automatic)",
+        "monthly_charges_usd": 111.25,
+        "total_charges_usd": 5916.45,
+        "revenue_at_risk_rank": 18
+      },
+      {
+        "customerID": "0115-TFERT",
+        "tenure_group": "13-24 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 111.2,
+        "total_charges_usd": 2317.1,
+        "revenue_at_risk_rank": 19
+      },
+      {
+        "customerID": "9079-YEXQJ",
+        "tenure_group": "49-72 months",
+        "Contract": "Month-to-month",
+        "InternetService": "Fiber optic",
+        "PaymentMethod": "Electronic check",
+        "monthly_charges_usd": 111.1,
+        "total_charges_usd": 6014.85,
+        "revenue_at_risk_rank": 20
+      }
+    ]
+  }
+]

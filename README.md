@@ -1,0 +1,128 @@
+# ChurnIQ – Customer Churn Analytics and Prediction
+
+## Project Overview
+
+**ChurnIQ** is a professional portfolio project that builds an end-to-end customer churn analytics and prediction system using the IBM Telco Customer Churn dataset. The project integrates Python, SQL, machine learning, and Power BI/DAX to deliver actionable insights into customer churn behavior.
+
+## Project Objectives
+
+1. **Data Understanding**: Analyze the IBM Telco Customer Churn dataset to understand customer demographics, contract terms, and service usage patterns.
+2. **Exploratory Data Analysis (EDA) ✓ Complete**: Investigate key factors influencing churn, including tenure, contract type, internet service, and payment methods.
+3. **SQL Business Analysis ✓ Complete**: Build a SQLite database and run 25 business-focused SQL queries covering beginner, intermediate and advanced techniques.
+4. **Predictive Modeling**: Train and evaluate machine learning models (logistic regression, random forest, gradient boosting) to predict customer churn.
+5. **Model Evaluation**: Assess model performance using precision, recall, F1-score, and ROC-AUC. Identify the most informative features for churn prediction.
+6. **Power BI Integration**: Create DAX calculations and Power BI visualizations to embed churn predictions into business reporting.
+7. **Streamlit Dashboard**: Deploy an interactive web application for exploring predictions, adjusting features, and visualizing results in real time.
+
+## EDA Progress ✓
+
+**Phase complete — Phase 4 Exploratory Data Analysis.** Analyzed `data/processed/telco_customer_churn_cleaned.csv` (7,043 customers).
+
+**Key findings:**
+- Churn rate: **26.5%** (1,869 churned / 7,043 total); Retention rate: **73.5%**
+- **Contract**: Month-to-month churn 42.7% vs two-year 2.8% (strongest association)
+- **InternetService**: Fiber optic churn 41.9% vs no internet service 7.4%
+- **OnlineSecurity**: No = 41.8% churn vs Yes = 14.6%
+- **TechSupport**: No = 41.6% churn vs Yes = 15.2%
+- **PaymentMethod**: Electronic check 45.3% churn — highest among payment methods
+- **Tenure**: 0–12 months churn 47.4% vs 49–72 months 9.5%
+- **Revenue exposure**: $139,130.85/month indicative monthly charges from churned customers
+
+**Deliverables:**
+- `notebooks/01_exploratory_data_analysis.ipynb` — executed EDA notebook
+- `src/eda.py` — reusable EDA pipeline module
+- `reports/eda_report.md` — full analysis report with all 11 required sections
+- `reports/eda_summary.csv` — key numerical findings
+- `reports/figures/` — 10 professional visualisation PNGs
+
+## SQL Business Analysis Progress ✓
+
+**Phase complete — Phase 5 SQL Business Analysis.** Built `data/processed/churniq.db` (SQLite, 7,043 customer records) from `data/processed/telco_customer_churn_cleaned.csv` and executed 25 business-focused SQL queries across beginner, intermediate and advanced levels. All results verified against Phase 4 EDA findings.
+
+**Database:** `data/processed/churniq.db` — 4 normalized tables (customers, subscriptions, add_on_services, billing) with primary keys, foreign keys (ON DELETE CASCADE), CHECK constraints, and indexes.
+
+**25 queries delivered:**
+- **Q1–Q8 (Beginner)**: Total customers/churn/retention rate; churn by contract type, payment method, tenure group, gender, senior citizen, partner, dependents
+- **Q9–Q17 (Intermediate)**: Churn by internet service; monthly revenue exposure; churn by tech support and online security; high-risk segment (month-to-month + fiber + no tech support); segment ranking; customer ranking by monthly charges (RANK/ROW_NUMBER); tenure ranking within contract; avg monthly charges by churn (subquery)
+- **Q18–Q23 (Advanced)**: Tenure group × contract cross-tab; paperless billing × payment method cross-tab; tenure=0 anomaly check; revenue exposure by contract (ranked window); composite risk score 0–3; avg tenure gap churned vs retained
+- **Q24–Q25 (Business views)**: Views `v_customer_churn_summary` and `v_churn_by_segment`; tenure group × internet service via view; top churned customers by monthly revenue at risk
+
+**Key results:**
+- Churned: 1,869 (26.54%); Retained: 5,174 (73.46%)
+- Month-to-month churn: 42.71% vs two-year 2.83%
+- High-risk segment churn: 57.52% (1,033 of 1,796 customers)
+- Monthly revenue exposure from churned: $139,130.85 (30.50% of total)
+
+**Deliverables:**
+- `sql/01_schema.sql` — relational schema DDL with PKs, FKs, CHECK constraints
+- `sql/02_basic_analysis.sql` — queries Q1–Q8
+- `sql/03_intermediate_analysis.sql` — queries Q9–Q17
+- `sql/04_advanced_analysis.sql` — queries Q18–Q23
+- `sql/05_business_views.sql` — views + queries Q24–Q25
+- `src/build_database.py` — database build + 8 validation checks (all pass)
+- `src/execute_sql_queries.py` — executes all 25 queries, writes results to CSV/JSON
+- `reports/sql_query_results.csv` — long-format results for all 25 queries
+- `reports/sql_query_results.json` — structured results for all 25 queries
+- `reports/sql_analysis_report.md` — full analysis report (business question, SQL, explanation, interpretation)
+- `tests/test_database.py` — 17 database validation tests (all pass)
+
+Planned phases (modeling, model evaluation, Power BI, Streamlit) remain pending.
+
+## Planned Methodology
+
+1. **Data Loading**: Use Python `pandas` to load the IBM Telco Churn CSV dataset.
+2. **SQL preprocessing & business analysis**: Write SQL scripts in the `sql/` directory to define schema, transform data, and run business-focused churn analysis queries.
+3. **EDA & Visualization**: Python `matplotlib`, `seaborn`, and `plotly` for exploratory analysis and charts.
+4. **Preprocessing**: Handle missing values, encode categorical variables (one-hot, label encoding), scale numerical features, and split into train/test sets.
+5. **Model Training**: Train multiple classification models using `scikit-learn`, tune hyperparameters, and compare performance.
+6. **Feature Importance**: Extract and rank feature importances to understand churn drivers.
+7. **Power BI/DAX**: Model churn probability calculations and KPI metrics using DAX expressions.
+8. **Streamlit App**: Build an interactive dashboard in `app/` where users can input customer features and receive churn predictions.
+9. **Reporting**: Generate PDF/HTML reports in `reports/` summarizing findings, model performance, and business implications.
+
+## Repository Structure
+
+```
+ChurnIQ/
+├── data/
+│   ├── raw/            # Original IBM Telco Customer Churn dataset
+│   └── processed/      # Cleaned/engineered datasets
+├── sql/
+│   └── *.sql           # SQL scripts for data preprocessing
+├── notebooks/
+│   └── *.ipynb         # Jupyter notebooks for EDA and experimentation
+├── src/
+│   └── *.py            # Source code for preprocessing, modeling, dashboard
+├── models/
+│   └── *.pkl / *.joblib  # Trained model artifacts
+├── dashboard/
+│   └── powerbi/        # Power BI .pbix files and DAX calculations
+├── reports/
+│   └── *.md / *.pdf    # Analysis reports
+├── screenshots/
+│   └── *.png / *.jpg   # Dashboard screenshots and visualizations
+├── app/
+│   └── streamlit/      # Streamlit application files
+├── tests/
+│   └── *.py            # Unit tests and test data
+├── requirements.txt    # Python dependencies
+├── .gitignore          # Git ignore rules
+└── README.md           # This file
+```
+
+## Planned Dependencies
+
+See `requirements.txt` for the full list of Python packages.
+
+## Getting Started
+
+1. Clone the repository and navigate to the project directory.
+2. Create a virtual environment: `python -m venv .venv`
+3. Activate the virtual environment.
+4. Install dependencies: `pip install -r requirements.txt`
+5. Place the IBM Telco Customer Churn dataset in `data/raw/`.
+6. Begin exploring with Jupyter notebooks in `notebooks/` or the Streamlit app in `app/`.
+
+---
+
+*ChurnIQ – Transforming customer churn data into predictive intelligence.*

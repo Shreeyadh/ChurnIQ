@@ -1,0 +1,59 @@
+# Python bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Distribution / packaging
+*.egg
+dist/
+build/
+*.egg-info/
+
+# Site packages
+# If your project uses `pip install -e .`, you may need to ignore the
+# project's setup directory depending on its layout
+# .eggs/
+
+# IDE / Editor temporary files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Jupyter Checkpoints
+.ipynb_checkpoints/
+
+# Data and models (but not raw data tracked in git)
+*.pkl
+*.joblib
+*.h5
+*.hdf5
+*.onnx
+
+# Streamlit
+.st/
+streamlit/
+
+# Power BI
+*.pip
+
+# Environment variables
+.env
+*.env
+
+# secrets
+secrets/
+private/
+
+# OS
+.DS_Store
+Thumbs.db
