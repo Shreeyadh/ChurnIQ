@@ -115,6 +115,35 @@
 - `tests/test_preprocessing.py` — unit tests for preprocessing
 - `tests/test_model_training.py` — unit tests for model training and serialization
 
+## Model Evaluation, Explainability and Business Recommendations Progress ✓
+
+**Phase complete — Phase 8 Model Evaluation, Explainability and Business Recommendations.** Tuned the LogisticRegression model, selected an optimal classification threshold (0.600) via out-of-fold training predictions, and evaluated the final frozen model on the held-out test set. Explored feature associations (coefficients) and validated performance across risk segments.
+
+**Key results (Test Set):**
+- **Accuracy**: 77.64%
+- **Precision**: 56.21%
+- **Recall**: 71.39%
+- **F1-Score**: 62.90%
+- **Average Precision**: 0.6356
+- **Best Threshold**: 0.6000
+
+**Deliverables:**
+- `src/evaluate.py` — Phase 8 evaluation pipeline
+- `src/explainability.py` — Phase 8 explainability and segment-wise analysis
+- `notebooks/04_model_evaluation.ipynb` — Phase 8 evaluation notebook
+- `models/final_model.joblib` — serialized final frozen pipeline
+- `models/model_metadata.json` — frozen metadata and configuration
+- `reports/test_metrics.csv` — test performance at thresholds 0.5 and 0.6
+- `reports/classification_report.json` — classification report for selected threshold
+- `reports/feature_importance.csv` — LR coefficients mapped to transformed features
+- `reports/segment_performance.csv` — performance by risk segment
+- `reports/explainability_limitations.md` — limitations and caveats
+- `reports/model_evaluation_report.md` — evaluation findings
+- `reports/model_explainability_report.md` — explainability insights
+- `reports/retention_strategy.md` — business recommendations
+- `tests/test_evaluation.py` — Phase 8 unit tests (evaluation)
+- `tests/test_explainability.py` — Phase 8 unit tests (explainability)
+
 ## Methodology
 
 1. **Data Loading**: Use Python `pandas` to load the IBM Telco Churn CSV dataset.
