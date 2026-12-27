@@ -95,19 +95,38 @@
 - `tests/test_feature_engineering.py` — 11 validation tests (all pass)
 - `tests/test_segmentation.py` — 6 validation tests (all pass)
 
-Planned phases (modeling, model evaluation, Power BI, Streamlit) remain pending.
+## Predictive Modeling & Machine Learning Progress ✓
 
-## Planned Methodology
+**Phase complete — Phase 7 Machine Learning and Churn Prediction.** Built a robust, leakage-free modeling pipeline comparing 5 classifiers using scikit-learn and XGBoost, with stratified 5-fold cross-validation on the training set.
+
+**Key results:**
+- **Best Model:** `LogisticRegression` (Cross-validated Average Precision: **0.6642**, ROC-AUC: **0.8415**, F1-score: **0.6121**), outperforming Dummy (0.2654), Decision Tree (0.3798), Random Forest (0.6082), and XGBoost (0.6281).
+- **Leakage Prevention:** All learned transformations (imputation, standard scaling, one-hot encoding) are fitted strictly within cross-validation folds via scikit-learn `Pipeline` and `ColumnTransformer`. `customerID` is excluded; the test set (1,409 rows) remains untouched.
+- **Class Weighting & Tuning:** Class weighting (`class_weight="balanced"` and `scale_pos_weight=2.76`) was applied to handle class imbalance (~26.5% churn). Hyperparameter tuning was not performed (fixed a-priori configurations).
+
+**Deliverables:**
+- `src/preprocessing.py` — reusable preprocessing pipeline (ColumnTransformer)
+- `src/train.py` — model training, evaluation, comparison, and artifact serialization pipeline
+- `notebooks/03_model_training.ipynb` — executed model experimentation and validation notebook
+- `models/best_model.joblib` — serialized best model pipeline
+- `reports/model_comparison.csv` — metrics table for all 5 evaluated models
+- `reports/model_training_report.md` — comprehensive training and validation report
+- `reports/figures/modeling/` — 6 visualization charts (accuracy, avg precision, F1, precision, recall, ROC-AUC)
+- `tests/test_preprocessing.py` — unit tests for preprocessing
+- `tests/test_model_training.py` — unit tests for model training and serialization
+
+## Methodology
 
 1. **Data Loading**: Use Python `pandas` to load the IBM Telco Churn CSV dataset.
 2. **SQL preprocessing & business analysis**: Write SQL scripts in the `sql/` directory to define schema, transform data, and run business-focused churn analysis queries.
 3. **EDA & Visualization**: Python `matplotlib`, `seaborn`, and `plotly` for exploratory analysis and charts.
-4. **Preprocessing**: Handle missing values, encode categorical variables (one-hot, label encoding), scale numerical features, and split into train/test sets.
-5. **Model Training**: Train multiple classification models using `scikit-learn`, tune hyperparameters, and compare performance.
-6. **Feature Importance**: Extract and rank feature importances to understand churn drivers.
-7. **Power BI/DAX**: Model churn probability calculations and KPI metrics using DAX expressions.
-8. **Streamlit App**: Build an interactive dashboard in `app/` where users can input customer features and receive churn predictions.
-9. **Reporting**: Generate PDF/HTML reports in `reports/` summarizing findings, model performance, and business implications.
+4. **Preprocessing**: Handle missing values, encode categorical variables (one-hot, label encoding), scale numerical features, and split into train/test sets. All transforms live inside scikit-learn `Pipeline`/`ColumnTransformer` so they are fitted only within training and cross-validation folds.
+5. **Model Training**: Multiple classifiers (`Dummy`, Logistic Regression, Decision Tree, Random Forest, XGBoost) compared with stratified 5-fold cross-validation on the training set; Average Precision is the primary selection metric.
+6. **Model Evaluation**: Precision, recall, F1-score, ROC-AUC and Average Precision, with feature importance/coefficient analysis to understand churn drivers.
+7. **Hyperparameter tuning**: Not yet performed. Phase 7 used fixed a-priori configurations; a tuning stage (e.g. `GridSearchCV`) remains a candidate future step.
+8. **Power BI/DAX**: Model churn probability calculations and KPI metrics using DAX expressions.
+9. **Streamlit App**: Interactive dashboard in `app/` where users can input customer features and receive churn predictions.
+10. **Reporting**: Generate PDF/HTML reports in `reports/` summarizing findings, model performance, and business implications.
 
 ## Repository Structure
 

@@ -32,7 +32,19 @@ build/
 # Jupyter Checkpoints
 .ipynb_checkpoints/
 
-# Data and models (but not raw data tracked in git)
+# Data and models (datasets, split identifiers and model artifacts are not versioned)
+data/raw/
+data/processed/*.csv
+data/processed/*.db
+data/processed/*.sqlite3
+data/processed/*.npy
+data/processed/*.parquet
+data/processed/*.feather
+*.npy
+
+models/*.joblib
+models/*.pkl
+
 *.pkl
 *.joblib
 *.h5
@@ -57,3 +69,9 @@ private/
 # OS
 .DS_Store
 Thumbs.db
+
+# Cache directories
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.cache/
